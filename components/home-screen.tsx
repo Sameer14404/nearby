@@ -1,13 +1,15 @@
 "use client";
 
 import { LocateFixed, MapPin, MapPinOff, Minus, Navigation, Plus } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { readLocation, type Area } from "@/lib/area";
+import type { SearchResult } from "@/lib/place";
 import { CurrentLocationButton, locationProblems } from "./current-location-button";
 import { LocationForm } from "./location-form";
 import { LocationPanel } from "./location-panel";
 import { MapView, type MapHandle } from "./map-view";
 import { NeedPanel } from "./need-panel";
+import { PlaceDetails } from "./place-details";
 import { Results } from "./results";
 import { useLocation } from "./use-location";
 import { useSearch } from "./use-search";
@@ -30,20 +32,28 @@ export function HomeScreen() {
   /** What was searched for. Stays until the box is cleared, and runs again when the location changes. */
   const [active, setActive] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [details, setDetails] = useState<{ id: string; from: SearchResult } | null>(null);
   const { loading, result, problem, retry } = useSearch(active, target);
   const blocked = status === "blocked";
+  /** The place whose details are open. They belong to one set of results, and close when new ones arrive. */
+  const open = (details?.from === result && result?.places.find(({ id }) => id === details?.id)) || null;
+  const openId = open?.id ?? null;
 
   const map = useRef<MapHandle>(null);
   const screen = useRef<HTMLElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const changeButton = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const listTop = useRef(0);
+  const returnTo = useRef<string | null>(null);
   const flown = useRef(false);
   const hasResults = useRef(false);
 
   const getPadding = useCallback(() => {
     const laptop = window.matchMedia("(min-width: 64rem)").matches;
+    // On laptops, the space at the top and right keeps labels clear of the location box and the map buttons.
     return laptop
-      ? { top: 0, right: 0, bottom: 0, left: 432 }
+      ? { top: 112, right: 72, bottom: 0, left: 432 }
       : { top: 72, right: 0, bottom: 0, left: 0 };
   }, []);
   const onReady = useCallback(() => setMapReady(true), []);
@@ -89,6 +99,20 @@ export function HomeScreen() {
     map.current?.show([target, ...result.places]);
   }, [mapReady, result, target]);
 
+  // Details start at the top. Going back returns to the same card, at the same height in the list.
+  useLayoutEffect(() => {
+    const box = list.current;
+    if (!box) return;
+    if (openId) {
+      box.scrollTop = 0;
+    } else if (returnTo.current) {
+      box.scrollTop = listTop.current;
+      const button = box.querySelector<HTMLElement>(`[data-details="${CSS.escape(returnTo.current)}"]`);
+      button?.focus({ preventScroll: true });
+      returnTo.current = null;
+    }
+  }, [openId]);
+
   // Any click or key press ends a flight early.
   useEffect(() => {
     const skip = () => map.current?.skipFlight();
@@ -110,6 +134,7 @@ export function HomeScreen() {
     const text = next.trim();
     setNeed(next);
     if (text.length < 2) return;
+    if (openId) closeDetails();
     setSelected(null);
     setActive(text);
     // The same words again would change nothing, except after a problem.
@@ -118,6 +143,7 @@ export function HomeScreen() {
 
   function clearSearch() {
     setNeed("");
+    setDetails(null);
     setSelected(null);
     setActive(null);
     map.current?.leanIn(false);
@@ -130,12 +156,28 @@ export function HomeScreen() {
     if (place) map.current?.focus(place);
   }
 
+  function openDetails(id: string) {
+    const place = result?.places.find((found) => found.id === id);
+    if (!result || !place) return;
+    if (!openId) listTop.current = list.current?.scrollTop ?? 0;
+    setSelected(id);
+    setDetails({ id, from: result });
+    map.current?.openPlace(place);
+  }
+
+  function closeDetails() {
+    returnTo.current = openId;
+    setDetails(null);
+    map.current?.closePlace();
+  }
+
   function closePanel() {
     setChanging("no");
     changeButton.current?.focus();
   }
 
   function chooseArea(area: Area) {
+    setDetails(null);
     setSelected(null);
     choose({ ...area, isMe: false });
     if (changing !== "no") closePanel();
@@ -144,6 +186,7 @@ export function HomeScreen() {
   async function goToMe() {
     const outcome = await findMe(location);
     if (outcome === "replaced") return;
+    if (outcome === "found") setDetails(null);
     // Without a location the blocked card takes over, so the panel is only needed when there is one.
     if (outcome !== "found" && location) setChanging("blocked");
     else if (changing !== "no") closePanel();
@@ -161,7 +204,9 @@ export function HomeScreen() {
         me={target?.isMe ? target : null}
         places={result?.places ?? []}
         selected={selected}
-        onSelect={select}
+        detailsOpen={open !== null}
+        onSelect={open ? openDetails : select}
+        onDetails={openDetails}
         onReady={onReady}
         onFail={onFail}
       />
@@ -230,17 +275,25 @@ export function HomeScreen() {
               onClear={clearSearch}
             />
             {active && (
-              <div className="-mx-4 mt-4 min-h-0 flex-1 overflow-y-auto border-t border-line px-4 pt-4 pb-4 lg:-mx-5 lg:px-5">
-                <Results
-                  areaName={location?.name ?? null}
-                  loading={loading}
-                  result={result}
-                  problem={problem}
-                  selected={selected}
-                  onSelect={select}
-                  onRetry={retry}
-                  onChangeLocation={() => setChanging("open")}
-                />
+              <div
+                ref={list}
+                className="-mx-4 mt-4 min-h-0 flex-1 overflow-y-auto border-t border-line px-4 pt-4 pb-4 lg:-mx-5 lg:px-5"
+              >
+                {open ? (
+                  <PlaceDetails place={open} onBack={closeDetails} />
+                ) : (
+                  <Results
+                    areaName={location?.name ?? null}
+                    loading={loading}
+                    result={result}
+                    problem={problem}
+                    selected={selected}
+                    onSelect={select}
+                    onDetails={openDetails}
+                    onRetry={retry}
+                    onChangeLocation={() => setChanging("open")}
+                  />
+                )}
               </div>
             )}
           </>

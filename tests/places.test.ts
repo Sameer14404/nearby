@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { distanceText, metersBetween } from "@/lib/place";
+import { callUrl, directionsUrl, distanceText, hoursToday, metersBetween, websiteLink } from "@/lib/place";
 import { findPlaces, toPlaces, toRequest, type GooglePlace } from "@/lib/server/google-places";
 import { CapReachedError, createSearchCap, createVisitorLimit } from "@/lib/server/search-cap";
 
@@ -116,4 +116,44 @@ test("limits each visitor separately, and only for a minute", () => {
   expect([allow("a"), allow("a"), allow("a"), allow("b")]).toEqual([true, true, false, true]);
   vi.setSystemTime(60_000);
   expect(allow("a")).toBe(true);
+});
+
+test("uses this week's hours, which include holidays, before the usual ones", () => {
+  const usual = { weekdayDescriptions: ["Friday: 9:00 AM – 5:00 PM"] };
+  const thisWeek = { weekdayDescriptions: ["Friday: Closed"] };
+  const [both, usualOnly, none] = toPlaces(
+    [
+      place("both", 12.979, { currentOpeningHours: thisWeek, regularOpeningHours: usual, timeZone: { id: "Asia/Kolkata" } }),
+      place("usual only", 12.98, { regularOpeningHours: usual }),
+      place("none", 12.981),
+    ],
+    here,
+  );
+  expect(both).toMatchObject({ hours: ["Friday: Closed"], timeZone: "Asia/Kolkata" });
+  expect(usualOnly!.hours).toEqual(usual.weekdayDescriptions);
+  expect(none!.hours).toBeUndefined();
+});
+
+test("finds today's hours by the day at the place", () => {
+  const hours = ["Friday: 9:00 AM – 5:00 PM", "Saturday: Open 24 hours"];
+  const now = new Date("2027-01-01T15:00:00Z");
+  expect(hoursToday(hours, "Europe/London", now)?.times).toBe("9:00 AM – 5:00 PM");
+  expect(hoursToday(hours, "Australia/Adelaide", now)?.times).toBe("Open 24 hours");
+  expect(hoursToday(["Monday: Closed"], "Europe/London", now)).toBeNull();
+  expect(hoursToday(hours, "Not/AZone", now)).toBeNull();
+  expect(hoursToday(hours, undefined, now)).toBeNull();
+});
+
+test("builds safe links for directions, calls and websites", () => {
+  const url = new URL(directionsUrl({ id: "a&b", lat: 12.9784, lng: 77.6408 }));
+  expect(Object.fromEntries(url.searchParams)).toEqual({
+    api: "1",
+    destination: "12.9784,77.6408",
+    destination_place_id: "a&b",
+  });
+  expect(callUrl("+91 80 4123-8840")).toBe("tel:+918041238840");
+  expect(websiteLink("https://www.example.com/shop?x=1")).toEqual({ href: "https://www.example.com/shop?x=1", name: "example.com" });
+  expect(websiteLink("javascript:alert(1)")).toBeNull();
+  expect(websiteLink("not a link")).toBeNull();
+  expect(websiteLink()).toBeNull();
 });

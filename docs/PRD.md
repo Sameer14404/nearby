@@ -31,7 +31,7 @@ A web app that finds real places near you when you describe what you need, even 
 
 **Not included**
 - Sign-in, favourites, bookings, payments, chat, business accounts
-- Ratings, reviews, prices, photos or "open now" badges, because our data source does not provide them reliably
+- Reviews, prices and photos. Google Maps shows them, one click away from the details
 - Results or suggestions on every letter typed, because the free services do not allow that much traffic
 
 ## 3. Screens
@@ -41,7 +41,7 @@ A web app that finds real places near you when you describe what you need, even 
 | Home | Full-screen map. Search panel floats top left, location top right | Map on top, search panel in a sheet below |
 | Change location | Panel under the location button | Sheet from the bottom (not drawn in Stitch) |
 | Results | List floats on the left, red pointers on the map | Map on top, list in the sheet |
-| Place details | Replaces the list; map moves closer and tilts | Replaces the sheet content |
+| Place details | Replaces the list; map moves closer | Replaces the sheet content |
 | Problems | Card on the left, over the map | Same card in the sheet (not drawn in Stitch) |
 
 ### Style
@@ -61,7 +61,7 @@ A web app that finds real places near you when you describe what you need, even 
 1. **Opening:** starts from far away with the search box in the center, then flies to the user's area while the search panel settles into place.
 2. **Typing:** the heading and categories fade, and the map moves slightly closer.
 3. **Search:** the map fits the results, and red pointers drop in, nearest first.
-4. **Place selected:** the map glides closer and tilts, and the pointer grows and darkens.
+4. **Place selected:** the map glides closer, and the pointer grows and darkens.
 5. **Location changed:** the map zooms out, flies across and zooms in.
 
 Movement never blocks the user: any click or key press skips it. People who ask their device for less motion get instant changes instead.
@@ -157,10 +157,11 @@ Each section follows: **develop → automated checks → manual testing → code
 **Done when:** every category returns real places in two different cities, and old results never appear after a newer search.
 
 ### Section 4: Place details
-- [ ] "View details" opens address, phone, hours and website
-- [ ] Missing details are stated clearly
-- [ ] "Get directions" opens Google Maps in a new tab; "Call" appears only with a phone number
-- [ ] "Back to results" returns to the same list and position
+- [x] "View details" opens address, phone, hours and website
+- [x] Hours for today, including holidays, with the other days one click away
+- [x] Missing details are stated clearly
+- [x] "Get directions" opens Google Maps in a new tab; "Call" appears only with a phone number
+- [x] "Back to results" returns to the same list and position
 
 **Done when:** it works for a place with full details and one with almost none.
 
@@ -193,7 +194,7 @@ Each section follows: **develop → automated checks → manual testing → code
 - [ ] Full code review
 - [ ] README with setup steps, limits and trade-offs
 
-**If time runs short,** we cut in this order: tilt, grouped pointers, "Not right?" alternatives. Sections 1 to 6 are never cut.
+**If time runs short,** we cut in this order: grouped pointers, "Not right?" alternatives. Sections 1 to 6 are never cut.
 
 ## 7. Decisions to confirm
 

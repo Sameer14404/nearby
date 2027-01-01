@@ -1,8 +1,9 @@
 "use client";
 
-import { Star } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { distanceText, type Place, type SearchResult } from "@/lib/place";
+import { PlaceFacts } from "./place-facts";
 import type { SearchProblem } from "./use-search";
 
 const problems: Record<SearchProblem, { title: string; help: string }> = {
@@ -27,11 +28,22 @@ type Props = {
   problem: SearchProblem | null;
   selected: string | null;
   onSelect: (id: string) => void;
+  onDetails: (id: string) => void;
   onRetry: () => void;
   onChangeLocation: () => void;
 };
 
-export function Results({ areaName, loading, result, problem, selected, onSelect, onRetry, onChangeLocation }: Props) {
+export function Results({
+  areaName,
+  loading,
+  result,
+  problem,
+  selected,
+  onSelect,
+  onDetails,
+  onRetry,
+  onChangeLocation,
+}: Props) {
   if (loading) {
     return (
       <div role="status">
@@ -114,6 +126,7 @@ export function Results({ areaName, loading, result, problem, selected, onSelect
             number={index + 1}
             isSelected={place.id === selected}
             onSelect={onSelect}
+            onDetails={onDetails}
           />
         ))}
       </ol>
@@ -124,14 +137,15 @@ export function Results({ areaName, loading, result, problem, selected, onSelect
   );
 }
 
-function PlaceCard({ place, number, isSelected, onSelect }: {
+function PlaceCard({ place, number, isSelected, onSelect, onDetails }: {
   place: Place;
   number: number;
   isSelected: boolean;
   onSelect: (id: string) => void;
+  onDetails: (id: string) => void;
 }) {
   const card = useRef<HTMLLIElement>(null);
-  const { id, name, type, meters, address, rating, ratingCount, openNow, credits } = place;
+  const { id, name, type, meters, address, credits } = place;
 
   // Brings the card into view when its pointer was chosen on the map.
   useEffect(() => {
@@ -139,14 +153,17 @@ function PlaceCard({ place, number, isSelected, onSelect }: {
   }, [isSelected]);
 
   return (
-    <li ref={card} className="scroll-my-2">
+    <li
+      ref={card}
+      className={`scroll-my-2 rounded-card border ${
+        isSelected ? "border-accent bg-accent-tint/40" : "border-line bg-canvas hover:border-line-strong hover:bg-subtle"
+      }`}
+    >
       <button
         type="button"
         aria-pressed={isSelected}
         onClick={() => onSelect(id)}
-        className={`flex w-full gap-3 rounded-card border p-3.5 text-left ${
-          isSelected ? "border-accent bg-accent-tint/40" : "border-line bg-canvas hover:border-line-strong hover:bg-subtle"
-        }`}
+        className="flex w-full gap-3 rounded-card px-3.5 pt-3.5 pb-1 text-left"
       >
         <span
           className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold text-white ${
@@ -162,24 +179,26 @@ function PlaceCard({ place, number, isSelected, onSelect }: {
           </span>
           {type && type !== name && <span className="block text-muted">{type}</span>}
           {address && <span className="mt-1 line-clamp-2 text-muted">{address}</span>}
-          <span className="mt-1 flex flex-wrap items-center gap-x-3">
-            {rating !== undefined && (
-              <span className="flex items-center gap-1">
-                <Star className="size-3.5 fill-current" aria-hidden />
-                <span className="sr-only">Rated</span>
-                {rating.toFixed(1)}
-                {ratingCount !== undefined && (
-                  <span className="text-muted">({ratingCount.toLocaleString("en")} ratings)</span>
-                )}
-              </span>
-            )}
-            {openNow !== undefined && (
-              <span className={openNow ? "font-medium" : "text-muted"}>{openNow ? "Open now" : "Closed now"}</span>
-            )}
-          </span>
+          <PlaceFacts place={place} />
           {credits && <span className="mt-1 block text-xs text-muted">Source: {credits.join(", ")}</span>}
         </span>
       </button>
+      <div className="flex justify-end px-3.5 pb-3">
+        <button
+          type="button"
+          data-details={id}
+          aria-label={`View details of ${name}`}
+          onClick={() => onDetails(id)}
+          className={`flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium lg:min-h-8 ${
+            isSelected
+              ? "border-accent bg-accent text-white hover:bg-accent-dark"
+              : "border-line bg-card hover:border-line-strong"
+          }`}
+        >
+          <ArrowRight className="size-4" aria-hidden />
+          View details
+        </button>
+      </div>
     </li>
   );
 }

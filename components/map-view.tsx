@@ -16,6 +16,10 @@ export type MapHandle = {
   show: (points: Point[]) => void;
   /** Glides to one place, and closer if the map is far away. */
   focus: (place: Point) => void;
+  /** Goes closer to one place while its details are open, and remembers the view to return to. */
+  openPlace: (place: Point) => void;
+  /** Returns to the view from before the details were opened. */
+  closePlace: () => void;
   /** Ends a movement early, at its destination. Does nothing when the map stands still. */
   skipFlight: () => void;
   /** Moves slightly closer while someone types, and back when the box is empty again. */
@@ -33,7 +37,9 @@ type Props = {
   me: Point | null;
   places: Place[];
   selected: string | null;
+  detailsOpen: boolean;
   onSelect: (id: string) => void;
+  onDetails: (id: string) => void;
   onReady: () => void;
   onFail: () => void;
 };
@@ -41,6 +47,7 @@ type Props = {
 const WORLD: View = { lng: 60, lat: 20, zoom: 2.6 };
 const CITY_ZOOM = 11;
 const STREET_ZOOM = 15.5;
+const PLACE_ZOOM = 17.5;
 const CLOSEST_ZOOM = 20;
 const LEAN = 0.7;
 const FLIGHT_MS = 3200;
@@ -56,7 +63,19 @@ type Engine = {
   stop: () => void;
 };
 
-export function MapView({ ref, getStart, getPadding, me, places, selected, onSelect, onReady, onFail }: Props) {
+export function MapView({
+  ref,
+  getStart,
+  getPadding,
+  me,
+  places,
+  selected,
+  detailsOpen,
+  onSelect,
+  onDetails,
+  onReady,
+  onFail,
+}: Props) {
   const container = useRef<HTMLDivElement>(null);
   const engine = useRef<Engine | null>(null);
   const [layer, setLayer] = useState<Layer | null>(null);
@@ -68,6 +87,8 @@ export function MapView({ ref, getStart, getPadding, me, places, selected, onSel
   const typing = useRef(false);
   /** The zoom to return to after typing. Empty when the person has zoomed by themselves. */
   const zoomBeforeTyping = useRef<number | null>(null);
+  /** The view to return to when the details close. Empty when they are not open. */
+  const beforeDetails = useRef<View | null>(null);
   const first = useRef({ getStart, getPadding, onReady, onFail });
 
   useEffect(() => {
@@ -174,6 +195,7 @@ export function MapView({ ref, getStart, getPadding, me, places, selected, onSel
 
     return {
       goTo(place) {
+        beforeDetails.current = null;
         engine.current?.move(lean({ lng: place.lng, lat: place.lat, zoom: STREET_ZOOM }), FLIGHT_MS);
       },
       show(points) {
@@ -181,6 +203,7 @@ export function MapView({ ref, getStart, getPadding, me, places, selected, onSel
         if (!current || points.length === 0) return;
         typing.current = false;
         zoomBeforeTyping.current = null;
+        beforeDetails.current = null;
         current.move(fit(points, current.size(), getPadding(), 17), SHOW_MS);
       },
       focus(place) {
@@ -189,6 +212,19 @@ export function MapView({ ref, getStart, getPadding, me, places, selected, onSel
         zoomBeforeTyping.current = null;
         const zoom = Math.max(settledView(current).zoom, 16);
         current.move({ lng: place.lng, lat: place.lat, zoom }, FOCUS_MS);
+      },
+      openPlace(place) {
+        const current = engine.current;
+        if (!current) return;
+        const view = settledView(current);
+        beforeDetails.current ??= view;
+        zoomBeforeTyping.current = null;
+        current.move({ lng: place.lng, lat: place.lat, zoom: Math.max(view.zoom, PLACE_ZOOM) }, FOCUS_MS);
+      },
+      closePlace() {
+        const view = beforeDetails.current;
+        beforeDetails.current = null;
+        if (view) engine.current?.move(view, FOCUS_MS);
       },
       skipFlight() {
         if (destination.current) engine.current?.move(destination.current, 400);
@@ -232,7 +268,9 @@ export function MapView({ ref, getStart, getPadding, me, places, selected, onSel
               places={places}
               selected={selected}
               zoom={zoom}
+              detailsOpen={detailsOpen}
               onSelect={onSelect}
+              onDetails={onDetails}
               onOpenGroup={(group) => {
                 const current = engine.current;
                 if (current) current.move(fit(group, current.size(), getPadding(), CLOSEST_ZOOM), FOCUS_MS);

@@ -4,12 +4,14 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
 import type { Point } from "@/lib/area";
 import { groupClose } from "@/lib/camera";
 import type { Layer } from "@/lib/google-maps";
-import { distanceText, type Place } from "@/lib/place";
+import { directionsUrl, distanceText, type Place } from "@/lib/place";
 
 /** Pointers closer together than this would cover each other. */
 const TOO_CLOSE_PX = 30;
 /** From here on places stay apart, because zooming in further would not separate them. */
 const NO_GROUPS_ZOOM = 18.5;
+
+const labelAction = "flex min-h-11 shrink-0 items-center px-3 text-xs font-medium text-ink underline";
 
 /** Holds its content at a point on the map. */
 export function Pinned({ layer, point, className, children }: {
@@ -36,7 +38,10 @@ type Props = {
   places: Place[];
   selected: string | null;
   zoom: number;
+  /** True while the details of the selected place are open. */
+  detailsOpen: boolean;
   onSelect: (id: string) => void;
+  onDetails: (id: string) => void;
   onOpenGroup: (places: Place[]) => void;
 };
 
@@ -44,7 +49,7 @@ type Props = {
  * Red pointers with the same numbers as the list. Ones that would overlap become a white circle with
  * a count, which looks different so that it is not mistaken for a number in the list.
  */
-export function Pointers({ layer, places, selected, zoom, onSelect, onOpenGroup }: Props) {
+export function Pointers({ layer, places, selected, zoom, detailsOpen, onSelect, onDetails, onOpenGroup }: Props) {
   const numbered = places.map((place, index) => ({ ...place, number: index + 1 }));
   const chosen = numbered.find(({ id }) => id === selected);
   const others = numbered.filter((place) => place !== chosen);
@@ -80,9 +85,20 @@ export function Pointers({ layer, places, selected, zoom, onSelect, onOpenGroup 
 
       {chosen && (
         <Pinned key={chosen.id} layer={layer} point={chosen} className="z-30">
-          <div className="pointer-events-none absolute bottom-[58px] left-0 w-max max-w-52 -translate-x-1/2 rounded-lg border border-line bg-card px-3 py-1.5 font-sans shadow-sm">
-            <p className="truncate text-sm font-semibold text-ink">{chosen.name}</p>
-            <p className="text-xs text-muted">{distanceText(chosen.meters)}</p>
+          <div className="absolute bottom-[58px] left-0 flex w-max max-w-64 -translate-x-1/2 items-center rounded-lg border border-line bg-card font-sans shadow-sm">
+            <div className="min-w-0 py-1.5 pl-3">
+              <p className="truncate text-sm font-semibold text-ink">{chosen.name}</p>
+              <p className="text-xs text-muted">{distanceText(chosen.meters)}</p>
+            </div>
+            {detailsOpen ? (
+              <a href={directionsUrl(chosen)} target="_blank" rel="noreferrer" className={labelAction}>
+                Directions
+              </a>
+            ) : (
+              <button type="button" onClick={() => onDetails(chosen.id)} className={labelAction}>
+                View details
+              </button>
+            )}
           </div>
           <Pointer place={chosen} number={chosen.number} isSelected onClick={() => onSelect(chosen.id)} />
         </Pinned>

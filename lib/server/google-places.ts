@@ -31,7 +31,9 @@ const FIELDS = [
   "userRatingCount",
   "internationalPhoneNumber",
   "currentOpeningHours.openNow",
+  "currentOpeningHours.weekdayDescriptions",
   "regularOpeningHours.weekdayDescriptions",
+  "timeZone",
   "websiteUri",
   "googleMapsUri",
   "businessStatus",
@@ -49,8 +51,9 @@ export type GooglePlace = {
   rating?: number;
   userRatingCount?: number;
   internationalPhoneNumber?: string;
-  currentOpeningHours?: { openNow?: boolean };
+  currentOpeningHours?: { openNow?: boolean; weekdayDescriptions?: string[] };
   regularOpeningHours?: { weekdayDescriptions?: string[] };
+  timeZone?: { id?: string };
   websiteUri?: string;
   googleMapsUri?: string;
   businessStatus?: string;
@@ -76,7 +79,9 @@ export function toPlaces(found: GooglePlace[], from: Point): Place[] {
         ratingCount: place.userRatingCount,
         phone: place.internationalPhoneNumber,
         openNow: place.currentOpeningHours?.openNow,
-        hours: place.regularOpeningHours?.weekdayDescriptions,
+        // This week's hours know about holidays. The usual ones don't.
+        hours: place.currentOpeningHours?.weekdayDescriptions ?? place.regularOpeningHours?.weekdayDescriptions,
+        timeZone: place.timeZone?.id,
         website: place.websiteUri,
         googleMapsUrl: place.googleMapsUri,
         credits: credits?.length ? credits : undefined,
