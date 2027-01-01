@@ -32,6 +32,10 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
+
+# count of paid searches
+/.data/
 
 # vercel
 .vercel
@@ -39,6 +43,3 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-
-# copied from maplibre-gl by scripts/copy-map-worker.mjs
-/public/maplibre/

@@ -68,57 +68,55 @@ Movement never blocks the user: any click or key press skips it. People who ask 
 
 ## 4. How search works
 
-1. **Understand the need.** Common words and the 8 categories use simple rules. Anything else goes to Gemini, which can only choose from our list of place types.
-2. **Find places.** Ask OpenStreetMap for those types near the location.
-3. **Clean up.** Remove duplicates, sort by distance, keep the nearest 30.
+1. **Understand the need.** Common words, the 8 categories and a few everyday problems use simple rules. Anything else goes to Google's text search in the person's own words. Gemini comes in Section 7, for needs that describe a problem instead of a place.
+2. **Find places.** Ask Google Places for those types near the location.
+3. **Clean up.** Leave out closed businesses and sort by distance.
 4. **Show them,** with one line saying why, and other types to try under "Not right?".
 
-**Search area:** start at 2 km. With fewer than 5 places, widen to 5 km, then 10 km. Always show the distance actually used.
+**Search area:** up to 20 places within 2 km, which is the most Google returns at once. With fewer than 5 places, search once more within 10 km. Always show the distance actually used.
+
+**Which 20:** we ask Google for the best known places, then list them nearest first. Asking for the nearest 20 returned mostly unrated entries stacked on one spot: 18 "doctors" within 31 metres.
 
 **Places without a name** are shown by type, for example "ATM", never with an invented name.
 
-| Category | OpenStreetMap types |
+| Category | Google types |
 |---|---|
-| Pharmacy | pharmacy |
-| Doctor | doctors, clinic |
-| Groceries | supermarket, convenience, greengrocer |
-| Restaurant | restaurant |
-| Repair | phone, electronics, bicycle, motorcycle and car repair |
-| Salon | hairdresser, beauty |
+| Pharmacy | pharmacy, drugstore |
+| Doctor | doctor, medical clinic |
+| Groceries | supermarket, grocery store, convenience store |
+| Restaurant | restaurant, including every cuisine |
+| Repair | text search for "repair shop", because Google has no general repair type |
+| Salon | hair salon, beauty salon, barber shop, hair care |
 | ATM | atm |
-| Petrol | fuel |
+| Petrol | gas station |
 
-### What the real data looks like
-Checked on 1 January 2027.
+### Why Google instead of OpenStreetMap
+OpenStreetMap was the first choice because it is free and needs no key. On 1 January 2027 it listed only 4 phone repair shops within 2 km of Indiranagar, has no ratings, and often lacks phone numbers and opening hours. Google has these, but needs a billing account, and its results may only be shown on a Google map.
 
-| Search | Indiranagar, 2 km | Indiranagar, 5 km | Adelaide, 2 km | Adelaide, 5 km |
-|---|---|---|---|---|
-| Pharmacy | 65 | 208 | 11 | 46 |
-| Doctor | 78 | 247 | 19 | 68 |
-| Restaurant | 264 | 785 | 268 | 460 |
-| Petrol | 7 | 58 | 7 | 49 |
-| Phone repair | 4 | 16 | 2 | 7 |
-| Mobile phone shops | 25 | 57 | 8 | 12 |
+### Keeping the cost at zero
+Google gives 1,000 free searches a month at the level of detail we use.
 
-- Phone repair is thin, so the design's "12 places within 2 km" will not happen for that search. The app widens the area and offers "Mobile phone shops" as the alternative.
-- A few places are labelled wrongly in the source. One car workshop appeared under general repair, so phone repair must not use the general "repair" type on its own.
-- Phone numbers and opening hours are often missing. We say so instead of hiding it.
+- **Caps:** 100 searches a day and 900 a month, counted before each search is sent. If counting fails, the search is not sent.
+- **Per visitor:** 10 searches a minute.
+- **Few requests:** most searches need one request, and quiet areas need two. Ratings, phone numbers and hours arrive with the results, so opening a place costs nothing.
+- **No repeats:** identical searches made at the same moment are sent once. The app searches only when asked, never while someone types or moves the map.
+- **Nothing saved:** Google does not allow saving names, ratings or other details, so results are not cached. Only the number of searches is saved, in `.data/google-searches.json`.
+- **Last line of defense:** a daily limit set in Google Cloud, which holds even if our own counter fails.
 
 ## 5. Technology
 
 | Part | Choice | Why |
 |---|---|---|
 | App and API | Next.js, TypeScript, Tailwind CSS | One project for pages and server |
-| Map | MapLibre with OpenFreeMap | Free, no key, and supports flying and tilting |
-| Places | OpenStreetMap through Overpass | Real data, no key |
+| Map | Google Maps, replacing MapLibre with OpenFreeMap | Google Places results may only be shown on a Google map |
+| Places | Google Places | Real data with ratings, phone numbers and opening hours |
 | Typed areas | Nominatim | Free. Limit: 1 request a second, no autocomplete |
-| Backup for places | Photon | Used when Overpass fails. Finds fewer places |
 | Understanding needs | Gemini | Only for needs the rules don't cover |
 
-- All outside services are called from our server, and answers are cached to respect their limits.
-- No database. Location is kept in the user's browser and sent only to run a search.
+- Search services are called from our server. Typed areas are cached; Google results are not, because its rules forbid it.
+- No database. Location is kept in the user's browser. It is sent only to run a search, and to name the area, rounded to about 100 metres.
 - Keys live in `.env.local`, never in Git.
-- "© OpenStreetMap contributors" stays visible on every map.
+- Google's logo and credits stay visible on the map. "© OpenStreetMap contributors" is shown where areas are looked up.
 
 ## 6. Build sections
 
@@ -136,22 +134,25 @@ Each section follows: **develop → automated checks → manual testing → code
 **Done when:** the app opens with the flight, the map can be dragged and zoomed smoothly, and it matches the design on both sizes. Search buttons do nothing yet.
 
 ### Section 2: Location
-- [ ] Ask for the current location when the app opens
-- [ ] Type an area, then choose from the matches
-- [ ] Remember the last location
-- [ ] "We can't see your location" card
-- [ ] Map flies to the new area
+- [x] Ask for the current location when the app opens
+- [x] Type an area, then choose from the matches
+- [x] Remember the last location
+- [x] "We can't see your location" card
+- [x] Map flies to the new area
 
 **Done when:** both ways work, a refused permission leads to typing an area, and the location can be changed from every screen.
 
 ### Section 3: Search and results
-- [ ] Categories and common words find the right places
-- [ ] List and numbered red pointers that match each other
-- [ ] Clicking a card highlights its pointer, and the other way round
-- [ ] Close pointers group into one circle with a count
-- [ ] Search area widens when there are few places
-- [ ] Results refresh when the search or location changes
-- [ ] Loading state
+- [x] Server search with caps
+- [x] Google map with the same design, flights and blue dot
+- [x] Categories and common words find the right places
+- [x] List and numbered red pointers that match each other
+- [x] Clicking a card highlights its pointer, and the other way round
+- [x] Close pointers group into one circle with a count
+- [x] Search area widens when there are few places
+- [x] The distance covered is shown
+- [x] Results refresh when the search or location changes
+- [x] Loading state
 
 **Done when:** every category returns real places in two different cities, and old results never appear after a newer search.
 
@@ -165,13 +166,18 @@ Each section follows: **develop → automated checks → manual testing → code
 
 ### Section 5: Problem handling
 - [ ] No results: suggest another type or location
-- [ ] Source unavailable: use the backup, then recent saved results, then "Try again"
+- [ ] Source unavailable: keep the current results on screen and offer "Try again"
+- [ ] Search cap reached: say so plainly
 - [ ] Too many requests: wait and retry without losing the search
 
 **Done when:** each problem has been forced on purpose and shows the right message.
 
 ### Section 6: Put it online
 - [ ] Public link that opens without signing in
+- [ ] Limit both Google keys: the search key to Places API (New), and the map key to Maps JavaScript API and our website, because everyone can see the map key
+- [ ] Check that the limit per visitor works behind the host, and limit area lookups in the same way
+- [ ] Search counter stored where it survives restarts, because a hosted server does not keep files
+- [ ] Privacy and terms pages, which Google requires
 - [ ] Location, map and search work there, not only on the development computer
 - [ ] Tested on a real phone
 
@@ -205,7 +211,8 @@ The design leaves these open. We use the suggested answer unless it is changed.
 
 | Risk | What we do |
 |---|---|
-| Free services slow down or block a hosted server | Put it online in Section 6, before the extras. Cache, use the backup |
+| A public link uses up the free searches | Caps per visitor, day and month, and a limit in Google Cloud |
+| The area lookup slows down or blocks a hosted server | Put it online in Section 6, before the extras. Cache its answers |
 | Poor data in some areas | Widen the search, offer alternatives, be honest about gaps |
 | Gemini picks the wrong type | It chooses only from our list, and the reason is always shown |
 | The free services do not suit a large public product | Fine for a prototype. A bigger launch needs paid or self-hosted services |

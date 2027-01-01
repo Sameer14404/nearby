@@ -1,148 +1,246 @@
 "use client";
 
-import "maplibre-gl/dist/maplibre-gl.css";
-import type { Map as MapLibreMap, Marker, PaddingOptions, StyleSpecification } from "maplibre-gl";
-import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
-import { applyDesign, MAP_STYLE_URL } from "@/lib/map-style";
-
-export type Point = { lng: number; lat: number };
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { createPortal } from "react-dom";
+import type { Point } from "@/lib/area";
+import { centerFor, fit, flight, viewAt, type Padding, type View } from "@/lib/camera";
+import { createLayer, loadGoogleMaps, type Layer } from "@/lib/google-maps";
+import { mapStyle, WATER } from "@/lib/map-style";
+import type { Place } from "@/lib/place";
+import { Pinned, Pointers } from "./pointers";
 
 export type MapHandle = {
-  /** The opening flight, from the whole city down to street level. */
-  flyIn: () => void;
-  /** Ends the opening flight early. Does nothing when it is already over. */
+  /** Flies to the place that searches start from. */
+  goTo: (place: Point) => void;
+  /** Moves so that all of these points can be seen. */
+  show: (points: Point[]) => void;
+  /** Glides to one place, and closer if the map is far away. */
+  focus: (place: Point) => void;
+  /** Ends a movement early, at its destination. Does nothing when the map stands still. */
   skipFlight: () => void;
   /** Moves slightly closer while someone types, and back when the box is empty again. */
-  leanIn: (closer: boolean) => void;
+  leanIn: (typing: boolean) => void;
   zoomBy: (steps: number) => void;
-  showUser: (point: Point) => void;
 };
 
 type Props = {
   ref: Ref<MapHandle>;
-  start: Point;
-  /** The part of the screen covered by panels, so that places are centered in the part people can see. */
-  getPadding: () => PaddingOptions;
+  /** Where the map opens, before it flies in. Without a place it shows the whole world. */
+  getStart: () => Point | null;
+  /** The part of the map covered by panels, so that places are centered in the part people can see. */
+  getPadding: () => Padding;
+  /** The person's own position, shown as a blue dot. */
+  me: Point | null;
+  places: Place[];
+  selected: string | null;
+  onSelect: (id: string) => void;
   onReady: () => void;
   onFail: () => void;
 };
 
-const CITY_ZOOM = 10;
-const STREET_ZOOM = 14.5;
+const WORLD: View = { lng: 60, lat: 20, zoom: 2.6 };
+const CITY_ZOOM = 11;
+const STREET_ZOOM = 15.5;
+const CLOSEST_ZOOM = 20;
 const LEAN = 0.7;
+const FLIGHT_MS = 3200;
+const SHOW_MS = 1200;
+const FOCUS_MS = 700;
 
-export function MapView({ ref, start, getPadding, onReady, onFail }: Props) {
+const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
+
+type Engine = {
+  map: google.maps.Map;
+  size: () => { width: number; height: number };
+  move: (to: View, duration: number) => void;
+  stop: () => void;
+};
+
+export function MapView({ ref, getStart, getPadding, me, places, selected, onSelect, onReady, onFail }: Props) {
   const container = useRef<HTMLDivElement>(null);
-  const map = useRef<MapLibreMap | null>(null);
-  const user = useRef<Marker | null>(null);
-  /** False until the opening flight has ended or been skipped. */
-  const arrived = useRef(false);
+  const engine = useRef<Engine | null>(null);
+  const [layer, setLayer] = useState<Layer | null>(null);
+  /** How close the map is once it stands still, which decides which pointers overlap. */
+  const [zoom, setZoom] = useState(STREET_ZOOM);
+
+  /** Where the current movement ends. Empty when the map stands still. */
+  const destination = useRef<View | null>(null);
+  const typing = useRef(false);
   /** The zoom to return to after typing. Empty when the person has zoomed by themselves. */
   const zoomBeforeTyping = useRef<number | null>(null);
-  const first = useRef({ start, getPadding, onReady, onFail });
+  const first = useRef({ getStart, getPadding, onReady, onFail });
 
   useEffect(() => {
-    const { start, getPadding, onReady, onFail } = first.current;
-    const stop = new AbortController();
+    const { getStart, getPadding, onReady, onFail } = first.current;
+    const element = container.current!;
+    const stopped = new AbortController();
+    let created: Layer | null = null;
 
     async function load() {
-      const [maplibre, response] = await Promise.all([
-        import("maplibre-gl"),
-        fetch(MAP_STYLE_URL, { signal: stop.signal }),
-      ]);
-      if (!response.ok) throw new Error(`Map style returned ${response.status}`);
-      const style = applyDesign((await response.json()) as StyleSpecification);
-      if (stop.signal.aborted || !container.current) return;
+      await loadGoogleMaps();
+      if (stopped.signal.aborted) return;
 
-      maplibre.setWorkerUrl(new URL("/maplibre/maplibre-gl-worker.mjs", location.origin).href);
-      const created = new maplibre.Map({
-        container: container.current,
-        style,
-        center: start,
-        zoom: CITY_ZOOM,
-        attributionControl: { compact: false },
+      const size = () => ({ width: element.offsetWidth, height: element.offsetHeight });
+      // Any further out, and the map would end before the screen does.
+      const furthest = () => Math.max(2, Math.log2(size().height / 256));
+      const start = getStart();
+      const opening: View = start ? { ...start, zoom: CITY_ZOOM } : { ...WORLD, zoom: Math.max(WORLD.zoom, furthest()) };
+      const map = new google.maps.Map(element, {
+        center: centerFor(opening, getPadding()),
+        zoom: opening.zoom,
+        minZoom: 2,
+        maxZoom: CLOSEST_ZOOM,
+        styles: mapStyle,
+        backgroundColor: WATER,
+        disableDefaultUI: true,
+        clickableIcons: false,
+        gestureHandling: "greedy",
+        isFractionalZoomEnabled: true,
       });
-      map.current = created;
-      created.setPadding(getPadding());
-      created.on("zoomstart", (event) => {
-        if (event.originalEvent) zoomBeforeTyping.current = null;
-      });
-      created.once("load", onReady);
+
+      let frame = 0;
+      const stop = () => {
+        cancelAnimationFrame(frame);
+        destination.current = null;
+      };
+      const move = (to: View, duration: number) => {
+        stop();
+        const padding = getPadding();
+        const center = map.getCenter()!;
+        const path = flight(viewAt(center.toJSON(), map.getZoom()!, padding), to, size());
+        const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const begin = performance.now();
+        destination.current = to;
+
+        const step = (now: number) => {
+          const progress = calm ? 1 : Math.min(Math.max((now - begin) / duration, 0), 1);
+          const view = progress === 1 ? to : path(ease(progress));
+          const seen = { ...view, zoom: Math.max(view.zoom, furthest()) };
+          map.moveCamera({ center: centerFor(seen, padding), zoom: seen.zoom });
+          if (progress < 1) frame = requestAnimationFrame(step);
+          else destination.current = null;
+        };
+        frame = requestAnimationFrame(step);
+      };
+
+      // The person always wins over a movement of ours.
+      const takeOver = (event: Event) => {
+        if (event instanceof TouchEvent && event.touches.length < 2) return;
+        stop();
+        zoomBeforeTyping.current = null;
+      };
+      const options = { signal: stopped.signal, passive: true, capture: true };
+      element.addEventListener("wheel", takeOver, options);
+      element.addEventListener("dblclick", takeOver, options);
+      element.addEventListener("touchstart", takeOver, options);
+      map.addListener("dragstart", stop);
+      map.addListener("idle", () => setZoom(map.getZoom()!));
+
+      engine.current = { map, size, move, stop };
+      created = createLayer(map);
+      setLayer(created);
+      google.maps.event.addListenerOnce(map, "tilesloaded", onReady);
     }
 
+    window.gm_authFailure = () => {
+      if (!stopped.signal.aborted && process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY) onFail();
+    };
     load().catch((error: unknown) => {
-      if (stop.signal.aborted) return;
+      if (stopped.signal.aborted) return;
       console.error(error);
       onFail();
     });
 
     return () => {
-      stop.abort();
-      map.current?.remove();
-      map.current = null;
-      user.current = null;
-      arrived.current = false;
+      stopped.abort();
+      engine.current?.stop();
+      if (engine.current) google.maps.event.clearInstanceListeners(engine.current.map);
+      engine.current = null;
+      created?.remove();
+      setLayer(null);
+      element.replaceChildren();
     };
   }, []);
 
   useImperativeHandle(ref, () => {
-    const land = (zoom: number, duration: number) =>
-      map.current?.easeTo({ center: start, zoom, padding: getPadding(), duration });
+    /** Where the map is, or where it will be once it stops. New movements start from there, not from halfway. */
+    const settledView = ({ map }: Engine) =>
+      destination.current ?? viewAt(map.getCenter()!.toJSON(), map.getZoom()!, getPadding());
+    /** While someone types, the map ends up slightly closer than it would otherwise. */
+    const lean = (to: View): View => {
+      zoomBeforeTyping.current = typing.current ? to.zoom : null;
+      return typing.current ? { ...to, zoom: to.zoom + LEAN } : to;
+    };
 
     return {
-      flyIn() {
-        const current = map.current;
-        if (!current || arrived.current) return;
-        current.flyTo({ center: start, zoom: STREET_ZOOM, padding: getPadding(), duration: 3200 });
-        current.once("moveend", () => {
-          arrived.current = true;
-        });
+      goTo(place) {
+        engine.current?.move(lean({ lng: place.lng, lat: place.lat, zoom: STREET_ZOOM }), FLIGHT_MS);
+      },
+      show(points) {
+        const current = engine.current;
+        if (!current || points.length === 0) return;
+        typing.current = false;
+        zoomBeforeTyping.current = null;
+        current.move(fit(points, current.size(), getPadding(), 17), SHOW_MS);
+      },
+      focus(place) {
+        const current = engine.current;
+        if (!current) return;
+        zoomBeforeTyping.current = null;
+        const zoom = Math.max(settledView(current).zoom, 16);
+        current.move({ lng: place.lng, lat: place.lat, zoom }, FOCUS_MS);
       },
       skipFlight() {
-        if (!map.current || arrived.current) return;
-        arrived.current = true;
-        land(STREET_ZOOM, 400);
+        if (destination.current) engine.current?.move(destination.current, 400);
       },
-      leanIn(closer) {
-        const current = map.current;
+      leanIn(isTyping) {
+        if (isTyping === typing.current) return;
+        typing.current = isTyping;
+        const current = engine.current;
         if (!current) return;
-        if (closer && !arrived.current) {
-          arrived.current = true;
-          zoomBeforeTyping.current = STREET_ZOOM;
-          land(STREET_ZOOM + LEAN, 700);
-        } else if (closer) {
-          zoomBeforeTyping.current = current.getZoom();
-          current.easeTo({ zoom: current.getZoom() + LEAN, padding: getPadding(), duration: 700 });
+        if (isTyping) {
+          current.move(lean(settledView(current)), FOCUS_MS);
         } else if (zoomBeforeTyping.current !== null) {
-          current.easeTo({ zoom: zoomBeforeTyping.current, padding: getPadding(), duration: 700 });
+          current.move({ ...settledView(current), zoom: zoomBeforeTyping.current }, FOCUS_MS);
           zoomBeforeTyping.current = null;
         }
       },
       zoomBy(steps) {
-        const current = map.current;
+        const current = engine.current;
         if (!current) return;
         zoomBeforeTyping.current = null;
-        current.easeTo({ zoom: current.getZoom() + steps, duration: 300 });
-      },
-      async showUser(point) {
-        const { Marker } = await import("maplibre-gl");
-        const current = map.current;
-        if (!current) return;
-        if (!user.current) {
-          const dot = document.createElement("div");
-          dot.className = "you-are-here";
-          user.current = new Marker({ element: dot }).setLngLat(point).addTo(current);
-        }
-        user.current.setLngLat(point);
-        current.flyTo({ center: point, zoom: STREET_ZOOM, padding: getPadding() });
+        const view = settledView(current);
+        current.move({ ...view, zoom: Math.min(view.zoom + steps, CLOSEST_ZOOM) }, 300);
       },
     };
-  }, [start, getPadding]);
+  }, [getPadding]);
 
-  // MapLibre sets its own position on the element it fills, so the outer one does the positioning.
+  // Google sets its own position on the element it fills, so the outer one does the positioning.
   return (
-    <div className="absolute inset-0">
+    <div className="absolute inset-x-0 top-0 bottom-[var(--sheet)]">
       <div ref={container} className="size-full" />
+      {layer &&
+        createPortal(
+          <>
+            {me && (
+              <Pinned layer={layer} point={me} className="z-0">
+                <div className="you-are-here" role="img" aria-label="You are here" />
+              </Pinned>
+            )}
+            <Pointers
+              layer={layer}
+              places={places}
+              selected={selected}
+              zoom={zoom}
+              onSelect={onSelect}
+              onOpenGroup={(group) => {
+                const current = engine.current;
+                if (current) current.move(fit(group, current.size(), getPadding(), CLOSEST_ZOOM), FOCUS_MS);
+              }}
+            />
+          </>,
+          layer.element,
+        )}
     </div>
   );
 }

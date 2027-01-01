@@ -11,8 +11,11 @@ Needs Node.js 22.
 ```bash
 nvm use
 npm install
+cp .env.example .env.local
 npm run dev
 ```
+
+Put two Google keys in `.env.local`: one for searches, used only on the server, and one for the map. Without the map key, Google shows a dark test map.
 
 Open the address shown in the terminal, usually http://localhost:3000.
 
@@ -21,7 +24,9 @@ Open the address shown in the terminal, usually http://localhost:3000.
 - Next.js (App Router) for both the pages and the API
 - TypeScript
 - Tailwind CSS
-- MapLibre, with free map data from OpenFreeMap and OpenStreetMap
+- Google Maps
+- OpenStreetMap (Nominatim) for finding areas by name
+- Google Places for search, with daily and monthly caps so it stays within the free amount
 
 ## Checks
 

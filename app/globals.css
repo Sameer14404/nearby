@@ -30,45 +30,31 @@ body {
   outline-offset: 2px;
 }
 
-/* The map's credit line, styled as the small box in the design. */
-main .maplibregl-map {
-  font: inherit;
-}
-
-main .maplibregl-ctrl-bottom-right {
-  right: 12px;
-  bottom: calc(var(--sheet, 0px) + 12px);
-  left: auto;
-}
-
-main .maplibregl-ctrl-bottom-right .maplibregl-ctrl.maplibregl-ctrl-attrib {
-  margin: 0;
-  padding: 2px 8px;
-  border: 1px solid var(--color-line);
-  border-radius: 6px;
-  background: var(--color-card);
-  color: var(--color-muted);
-  font-size: 11px;
-}
-
-@media (width < 64rem) {
-  main .maplibregl-ctrl-bottom-right {
-    right: 68px;
-    left: 12px;
-    display: flex;
-  }
-
-  main .maplibregl-ctrl-bottom-right .maplibregl-ctrl.maplibregl-ctrl-attrib {
-    font-size: 10px;
-    white-space: nowrap;
-  }
-}
-
 .you-are-here {
+  position: absolute;
+  transform: translate(-50%, -50%);
   width: 18px;
   height: 18px;
   border: 3px solid #ffffff;
   border-radius: 50%;
   background: var(--color-you);
   box-shadow: 0 0 0 12px rgb(37 99 235 / 0.2);
+}
+
+/* Pointers fall into place, one after the other. */
+@keyframes pointer-drop {
+  from {
+    opacity: 0;
+    margin-bottom: 36px;
+  }
+}
+
+.pointer-drop {
+  animation: pointer-drop 350ms ease-out backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pointer-drop {
+    animation: none;
+  }
 }
