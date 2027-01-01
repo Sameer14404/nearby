@@ -1,49 +1,36 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, SearchX } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { distanceText, type Place, type SearchResult } from "@/lib/place";
 import { PlaceFacts } from "./place-facts";
+import { SearchProblemCard } from "./search-problem";
 import type { SearchProblem } from "./use-search";
 
-const problems: Record<SearchProblem, { title: string; help: string }> = {
-  unavailable: {
-    title: "We can't load places right now. Your search is saved.",
-    help: "The place service is not responding. Try again in a moment.",
-  },
-  "too-fast": {
-    title: "That was a lot of searches at once.",
-    help: "Wait a minute, then try again. Your search is saved.",
-  },
-  "cap-reached": {
-    title: "We've used all the searches for now.",
-    help: "This free version has a daily and a monthly limit. Please come back later.",
-  },
-};
-
-type Props = {
-  areaName: string | null;
+type Props = ListProps & {
   loading: boolean;
   result: SearchResult | null;
   problem: SearchProblem | null;
-  selected: string | null;
-  onSelect: (id: string) => void;
-  onDetails: (id: string) => void;
+  /** The same search on Google Maps. */
+  mapsUrl: string;
+  onSearch: (need: string) => void;
+  onClear: () => void;
   onRetry: () => void;
   onChangeLocation: () => void;
 };
 
 export function Results({
-  areaName,
   loading,
   result,
   problem,
-  selected,
-  onSelect,
-  onDetails,
+  mapsUrl,
+  onSearch,
+  onClear,
   onRetry,
   onChangeLocation,
+  ...list
 }: Props) {
+  const { areaName } = list;
   if (loading) {
     return (
       <div role="status">
@@ -66,54 +53,76 @@ export function Results({
 
   if (problem) {
     return (
-      <div role="alert">
-        <h2 className="text-lg font-bold">{problems[problem].title}</h2>
-        <p className="mt-1 text-muted">{problems[problem].help}</p>
-        {problem !== "cap-reached" && (
-          <button
-            type="button"
-            onClick={onRetry}
-            className="mt-4 h-11 rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark"
-          >
-            Try again
-          </button>
+      <>
+        <SearchProblemCard problem={problem} mapsUrl={mapsUrl} onRetry={onRetry} />
+        {result && result.places.length > 0 && (
+          <div className="mt-5 border-t border-line pt-4">
+            <PlaceList {...list} result={result} isEarlier />
+          </div>
         )}
-      </div>
+      </>
     );
   }
 
   if (!result) return null;
-  const { places, radius, showing } = result;
-  const distance = `${radius / 1000} km`;
+  if (result.places.length > 0) return <PlaceList {...list} result={result} />;
 
-  if (places.length === 0) {
-    return (
+  const { showing, radius, instead } = result;
+  return (
+    <>
       <div role="status">
-        <h2 className="text-lg font-bold">
-          No {showing} within {distance}.
+        <SearchX className="mb-2 size-5" aria-hidden />
+        <h2 className="text-lg font-bold wrap-anywhere">
+          No {showing} within {radius / 1000} km.
         </h2>
-        <p className="mt-1 text-muted">Try other words, or search around another area.</p>
+        <p className="mt-1 text-muted">
+          {instead ? "Try a similar kind of place" : "Try other words or a category"}, or search around another area.
+        </p>
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => (instead ? onSearch(instead) : onClear())}
+          className="min-h-11 rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark"
+        >
+          {instead ? `Try ${instead}` : "See categories"}
+        </button>
         <button
           type="button"
           onClick={onChangeLocation}
-          className="mt-4 h-11 rounded-lg border border-line bg-canvas px-4 text-sm font-semibold hover:bg-subtle"
+          className="h-11 rounded-lg border border-line bg-canvas px-4 text-sm font-semibold hover:bg-subtle"
         >
           Change location
         </button>
       </div>
-    );
-  }
+    </>
+  );
+}
 
+type ListProps = {
+  areaName: string | null;
+  selected: string | null;
+  onSelect: (id: string) => void;
+  onDetails: (id: string) => void;
+};
+
+function PlaceList({ result, areaName, selected, onSelect, onDetails, isEarlier = false }: ListProps & {
+  result: SearchResult;
+  /** True when a newer search failed and these are still on screen. */
+  isEarlier?: boolean;
+}) {
+  const { places, radius, showing } = result;
   return (
     <>
-      <div role="status">
+      <div role={isEarlier ? undefined : "status"}>
         <p className="text-sm text-muted">
-          Showing <span className="font-semibold text-ink">{showing}</span>
+          {isEarlier ? "From your earlier search: " : "Showing "}
+          <span className="font-semibold text-ink">{showing}</span>
           {areaName && ` near ${areaName}`}
         </p>
         <div className="mt-2 mb-3 flex items-baseline justify-between gap-3">
           <h2 className="text-lg font-bold">
-            {places.length} {places.length === 1 ? "place" : "places"} within {distance}
+            {places.length} {places.length === 1 ? "place" : "places"} within {radius / 1000} km
           </h2>
           <span className="text-xs whitespace-nowrap text-muted">Nearest first</span>
         </div>

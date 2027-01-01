@@ -3,7 +3,7 @@
 import { LocateFixed, MapPin, MapPinOff, Minus, Navigation, Plus } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { readLocation, type Area } from "@/lib/area";
-import type { SearchResult } from "@/lib/place";
+import { mapsSearchUrl, type SearchResult } from "@/lib/place";
 import { CurrentLocationButton, locationProblems } from "./current-location-button";
 import { LocationForm } from "./location-form";
 import { LocationPanel } from "./location-panel";
@@ -51,10 +51,10 @@ export function HomeScreen() {
 
   const getPadding = useCallback(() => {
     const laptop = window.matchMedia("(min-width: 64rem)").matches;
-    // On laptops, the space at the top and right keeps labels clear of the location box and the map buttons.
+    // The space at the top and right keeps pointers and labels clear of the location box and the map buttons.
     return laptop
       ? { top: 112, right: 72, bottom: 0, left: 432 }
-      : { top: 72, right: 0, bottom: 0, left: 0 };
+      : { top: 72, right: 48, bottom: 0, left: 0 };
   }, []);
   const onReady = useCallback(() => setMapReady(true), []);
   const onFail = useCallback(() => setMapFailed(true), []);
@@ -287,9 +287,12 @@ export function HomeScreen() {
                     loading={loading}
                     result={result}
                     problem={problem}
+                    mapsUrl={mapsSearchUrl(active, location)}
                     selected={selected}
                     onSelect={select}
                     onDetails={openDetails}
+                    onSearch={search}
+                    onClear={clearSearch}
                     onRetry={retry}
                     onChangeLocation={() => setChanging("open")}
                   />

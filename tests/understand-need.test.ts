@@ -28,3 +28,12 @@ test("knows every category and example on the home screen", () => {
     expect(understandNeed(text).showing).not.toContain("results for");
   }
 });
+
+test("suggests something different when there are no places", () => {
+  for (const text of ["pharmacy", "doctor", "groceries", "restaurant", "repair", "salon", "atm", "phone repair"]) {
+    const need = understandNeed(text);
+    expect(need.instead).toBeTruthy();
+    expect(understandNeed(need.instead!).showing).not.toBe(need.showing);
+  }
+  expect(understandNeed("biryani").instead).toBeUndefined();
+});

@@ -2,7 +2,7 @@ import "server-only";
 import { join } from "node:path";
 import type { Point } from "@/lib/area";
 import { metersBetween, type FoundPlaces, type Place } from "@/lib/place";
-import { createSearchCap } from "./search-cap";
+import { CapReachedError, createSearchCap } from "./search-cap";
 import type { Query } from "./understand-need";
 
 // Google's rules: don't save names, ratings or other details, and show results only on a Google map.
@@ -140,6 +140,8 @@ async function ask(query: Query, point: Point, radius: number): Promise<GooglePl
     cache: "no-store",
     signal: AbortSignal.timeout(8000),
   });
+  // The limit set in Google Cloud, which is the last line of defense behind our own cap.
+  if (response.status === 429) throw new CapReachedError("Google's own search limit reached");
   if (!response.ok) throw new Error(`Google Places returned ${response.status}`);
   return ((await response.json()) as { places?: GooglePlace[] }).places ?? [];
 }

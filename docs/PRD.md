@@ -166,10 +166,10 @@ Each section follows: **develop → automated checks → manual testing → code
 **Done when:** it works for a place with full details and one with almost none.
 
 ### Section 5: Problem handling
-- [ ] No results: suggest another type or location
-- [ ] Source unavailable: keep the current results on screen and offer "Try again"
-- [ ] Search cap reached: say so plainly
-- [ ] Too many requests: wait and retry without losing the search
+- [x] No results: suggest a similar kind of place, or another location
+- [x] Source unavailable: keep the earlier results on screen, clearly labeled, and offer "Try again"
+- [x] Search cap reached: say so plainly, and offer the same search on Google Maps
+- [x] Too many requests: count down and search again automatically
 
 **Done when:** each problem has been forced on purpose and shows the right message.
 

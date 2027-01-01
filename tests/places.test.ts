@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { callUrl, directionsUrl, distanceText, hoursToday, metersBetween, websiteLink } from "@/lib/place";
+import { callUrl, directionsUrl, distanceText, hoursToday, mapsSearchUrl, metersBetween, websiteLink } from "@/lib/place";
 import { findPlaces, toPlaces, toRequest, type GooglePlace } from "@/lib/server/google-places";
 import { CapReachedError, createSearchCap, createVisitorLimit } from "@/lib/server/search-cap";
 
@@ -156,4 +156,12 @@ test("builds safe links for directions, calls and websites", () => {
   expect(websiteLink("javascript:alert(1)")).toBeNull();
   expect(websiteLink("not a link")).toBeNull();
   expect(websiteLink()).toBeNull();
+});
+
+test("continues a search on Google Maps without sharing the person's position", () => {
+  const near = { ...here, name: "Indiranagar", city: "Bengaluru" };
+  const query = (url: string) => new URL(url).searchParams.get("query");
+  expect(query(mapsSearchUrl("ATM & cash", { ...near, isMe: false }))).toBe("ATM & cash near Indiranagar, Bengaluru");
+  expect(query(mapsSearchUrl("ATM", { ...near, isMe: true }))).toBe("ATM");
+  expect(query(mapsSearchUrl("ATM", null))).toBe("ATM");
 });

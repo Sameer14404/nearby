@@ -1,4 +1,4 @@
-import type { Point } from "./area";
+import type { Point, SavedLocation } from "./area";
 
 /** A real place from Google, as the app shows it. Details the source does not have are left out. */
 export type Place = Point & {
@@ -33,6 +33,8 @@ export type FoundPlaces = {
 export type SearchResult = FoundPlaces & {
   /** What the places are, such as "pharmacies". */
   showing: string;
+  /** A similar kind of place to try when there are none of these, such as "hospitals". */
+  instead?: string;
 };
 
 const EARTH_RADIUS_M = 6_371_000;
@@ -54,6 +56,13 @@ export function distanceText(meters: number): string {
 export function directionsUrl({ id, lat, lng }: Pick<Place, "id" | "lat" | "lng">): string {
   const query = new URLSearchParams({ api: "1", destination: `${lat},${lng}`, destination_place_id: id });
   return `https://www.google.com/maps/dir/?${query}`;
+}
+
+/** The same search on Google Maps. For the person's own position, Google Maps uses theirs. */
+export function mapsSearchUrl(text: string, near: SavedLocation | null): string {
+  const area = near && !near.isMe ? [near.name, near.city].filter(Boolean).join(", ") : "";
+  const query = new URLSearchParams({ api: "1", query: area ? `${text} near ${area}` : text });
+  return `https://www.google.com/maps/search/?${query}`;
 }
 
 export const callUrl = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
