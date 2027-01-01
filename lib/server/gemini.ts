@@ -1,6 +1,6 @@
 import "server-only";
-import { join } from "node:path";
 import type { Option } from "@/lib/place";
+import { countStore } from "./count-store";
 import { createSearchCap } from "./search-cap";
 
 const MODEL = "gemini-3.5-flash-lite";
@@ -8,10 +8,11 @@ const URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:ge
 /** People are waiting. After this, the simple rules take over. */
 const LONGEST_WAIT_MS = 4000;
 
-// Costs far less than a place search, but a public page still needs a limit.
-const takeRequest = createSearchCap(join(process.cwd(), ".data", "gemini-requests.json"), {
-  perDay: 300,
-  perMonth: 3000,
+// Costs far less than a place search, but a public page still needs a limit. Together with the place
+// searches it stays below the 2,000 free writes a month of Vercel's storage, where both are counted.
+const takeRequest = createSearchCap(countStore("gemini-requests.json"), {
+  perDay: 150,
+  perMonth: 600,
 });
 
 /** What Gemini made of a sentence. It only names kinds of places. The places themselves come from Google Maps. */

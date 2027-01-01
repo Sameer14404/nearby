@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { callUrl, directionsUrl, distanceText, hoursToday, mapsSearchUrl, metersBetween, websiteLink } from "@/lib/place";
 import { findPlaces, toPlaces, toRequest, type GooglePlace } from "@/lib/server/google-places";
+import { fileStore, type CountStore } from "@/lib/server/count-store";
 import { CapReachedError, createSearchCap, createVisitorLimit } from "@/lib/server/search-cap";
 
 const here = { lng: 77.6408, lat: 12.9784 };
@@ -86,7 +87,7 @@ test("writes distances the way people say them", () => {
 });
 
 test("stops at the daily cap, even for searches at the same moment", async () => {
-  const take = createSearchCap(file, { perDay: 3, perMonth: 10 });
+  const take = createSearchCap(fileStore(file), { perDay: 3, perMonth: 10 });
   const results = await Promise.allSettled([take(), take(), take(), take(), take()]);
   expect(results.filter(({ status }) => status === "fulfilled")).toHaveLength(3);
   await expect(take()).rejects.toThrow(CapReachedError);
@@ -95,19 +96,19 @@ test("stops at the daily cap, even for searches at the same moment", async () =>
 test("keeps the count after a restart, and starts again with a new day and month", async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-30T20:00:00Z") });
   const caps = { perDay: 1, perMonth: 2 };
-  await createSearchCap(file, caps)();
-  await expect(createSearchCap(file, caps)()).rejects.toThrow("Daily");
+  await createSearchCap(fileStore(file), caps)();
+  await expect(createSearchCap(fileStore(file), caps)()).rejects.toThrow("Daily");
   vi.setSystemTime(new Date("2027-01-31T20:00:00Z"));
-  await createSearchCap(file, { ...caps, perDay: 9 })();
-  await expect(createSearchCap(file, { ...caps, perDay: 9 })()).rejects.toThrow("Monthly");
+  await createSearchCap(fileStore(file), { ...caps, perDay: 9 })();
+  await expect(createSearchCap(fileStore(file), { ...caps, perDay: 9 })()).rejects.toThrow("Monthly");
   vi.setSystemTime(new Date("2027-02-01T20:00:00Z"));
-  await createSearchCap(file, caps)();
+  await createSearchCap(fileStore(file), caps)();
   expect(JSON.parse(await readFile(file, "utf8"))).toMatchObject({ month: "2027-02", monthCount: 1, dayCount: 1 });
 });
 
 test("refuses to search when the count can't be read", async () => {
   await writeFile(join(folder, "broken.json"), "{oops");
-  await expect(createSearchCap(join(folder, "broken.json"), { perDay: 9, perMonth: 9 })()).rejects.toThrow();
+  await expect(createSearchCap(fileStore(join(folder, "broken.json")), { perDay: 9, perMonth: 9 })()).rejects.toThrow();
 });
 
 test("limits each visitor separately, and only for a minute", () => {
@@ -164,4 +165,40 @@ test("continues a search on Google Maps without sharing the person's position", 
   expect(query(mapsSearchUrl("ATM & cash", { ...near, isMe: false }))).toBe("ATM & cash near Indiranagar, Bengaluru");
   expect(query(mapsSearchUrl("ATM", { ...near, isMe: true }))).toBe("ATM");
   expect(query(mapsSearchUrl("ATM", null))).toBe("ATM");
+});
+
+test("counts every search when two servers count at the same moment", async () => {
+  let text: string | null = null;
+  let version = 0;
+  const shared: CountStore = {
+    read: async () => (text === null ? null : { text, version: String(version) }),
+    write: async (next, seen) => {
+      if (seen !== (text === null ? undefined : String(version))) return false;
+      text = next;
+      version += 1;
+      return true;
+    },
+  };
+  const caps = { perDay: 9, perMonth: 9 };
+  const [one, two] = [createSearchCap(shared, caps), createSearchCap(shared, caps)];
+  await Promise.all([one(), two(), one(), two()]);
+  expect(JSON.parse(text!)).toMatchObject({ dayCount: 4, monthCount: 4 });
+
+  const busy: CountStore = { read: shared.read, write: async () => false };
+  await expect(createSearchCap(busy, caps)()).rejects.toThrow("could not be counted");
+});
+
+test("stops reading the count once a cap is reached, until the next day", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-10T20:00:00Z") });
+  const store = fileStore(file);
+  const read = vi.spyOn(store, "read");
+  const take = createSearchCap(store, { perDay: 1, perMonth: 2 });
+  await take();
+  for (let i = 0; i < 5; i++) await expect(take()).rejects.toThrow("Daily");
+  expect(read).toHaveBeenCalledTimes(2);
+  vi.setSystemTime(new Date("2027-01-11T20:00:00Z"));
+  await take();
+  vi.setSystemTime(new Date("2027-01-12T20:00:00Z"));
+  for (let i = 0; i < 5; i++) await expect(take()).rejects.toThrow("Monthly");
+  expect(read).toHaveBeenCalledTimes(4);
 });

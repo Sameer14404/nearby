@@ -1,7 +1,7 @@
 import "server-only";
-import { join } from "node:path";
 import type { Point } from "@/lib/area";
 import { metersBetween, type FoundPlaces, type Place } from "@/lib/place";
+import { countStore } from "./count-store";
 import { CapReachedError, createSearchCap } from "./search-cap";
 import type { Query } from "./understand-need";
 
@@ -10,7 +10,7 @@ import type { Query } from "./understand-need";
 const BASE = "https://places.googleapis.com/v1/places";
 
 // Google gives 1,000 free searches a month at this level of detail. We stop before that.
-const takeSearch = createSearchCap(join(process.cwd(), ".data", "google-searches.json"), {
+const takeSearch = createSearchCap(countStore("google-searches.json"), {
   perDay: 100,
   perMonth: 900,
 });

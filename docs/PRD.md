@@ -97,7 +97,7 @@ OpenStreetMap was the first choice because it is free and needs no key. On 1 Jan
 - It only names a kind of place. The places always come from Google Places, so none are invented.
 - It gets the typed sentence, never the person's location.
 - Its answer is checked before use. If it is missing, late (4 seconds) or unusable, our own rules take over.
-- At most 300 requests a day and 3,000 a month. The same sentence is asked once while the server runs.
+- At most 150 requests a day and 600 a month. The same sentence is asked once while the server runs.
 - It never gives medical advice. Clear emergencies, such as chest pain, are recognized without it, and show the emergency number above nearby hospitals. When someone may be thinking about suicide, India's free Tele-MANAS line (14416) comes first. The clearest wording is recognized in the browser, so these numbers show at once, even offline.
 
 ### Keeping the cost at zero
@@ -107,8 +107,8 @@ Google gives 1,000 free searches a month at the level of detail we use.
 - **Per visitor:** 10 searches a minute.
 - **Few requests:** most searches need one request, and quiet areas need two. Ratings, phone numbers and hours arrive with the results, so opening a place costs nothing.
 - **No repeats:** identical searches made at the same moment are sent once. The app searches only when asked, never while someone types or moves the map.
-- **Nothing saved:** Google does not allow saving names, ratings or other details, so results are not cached. Only the number of searches is saved, in `.data/google-searches.json`.
-- **Last line of defense:** a daily limit set in Google Cloud, which holds even if our own counter fails.
+- **Nothing saved:** Google does not allow saving names, ratings or other details, so results are not cached. Only the number of searches is saved: in Vercel's Blob storage online, and in `.data` on a development computer.
+- **If counting fails:** the search is not sent. A daily limit in Google Cloud should be added as a last line of defense.
 
 ## 5. Technology
 
@@ -181,10 +181,11 @@ Each section follows: **develop → automated checks → manual testing → code
 **Done when:** each problem has been forced on purpose and shows the right message.
 
 ### Section 6: Put it online
-- [ ] Public link that opens without signing in
-- [ ] Limit both Google keys: the search key to Places API (New), and the map key to Maps JavaScript API and our website, because everyone can see the map key
+- [x] Public link that opens without signing in
+- [x] Map key limited to Maps JavaScript API and our website, because everyone can see it
+- [ ] Search key limited to Places API (New), with a daily limit in Google Cloud
 - [ ] Check that the limit per visitor works behind the host, and limit area lookups in the same way
-- [ ] Search counter stored where it survives restarts, because a hosted server does not keep files
+- [x] Search counter stored where it survives restarts, because a hosted server does not keep files
 - [ ] Privacy and terms pages, which Google requires
 - [ ] Location, map and search work there, not only on the development computer
 - [ ] Tested on a real phone
@@ -223,7 +224,7 @@ The design leaves these open. We use the suggested answer unless it is changed.
 
 | Risk | What we do |
 |---|---|
-| A public link uses up the free searches | Caps per visitor, day and month, and a limit in Google Cloud |
+| A public link uses up the free searches | Caps per visitor, day and month. Still to add: a daily limit in Google Cloud |
 | The area lookup slows down or blocks a hosted server | Put it online in Section 6, before the extras. Cache its answers |
 | Poor data in some areas | Widen the search, offer alternatives, be honest about gaps |
 | Gemini picks the wrong kind of place | The reason is always shown, with alternatives one click away |

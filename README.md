@@ -21,6 +21,10 @@ A Gemini key is optional. With it, search understands full sentences in any lang
 
 Open the address shown in the terminal, usually http://localhost:3000.
 
+## Put it online
+
+It runs on Vercel. Add the keys from `.env.example` to the project, and connect a private Blob store, which keeps the search counts. Limit the map key to the site's address, because everyone can see it.
+
 ## Stack
 
 - Next.js (App Router) for both the pages and the API
