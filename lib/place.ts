@@ -1,4 +1,5 @@
 import type { Point, SavedLocation } from "./area";
+import type { Urgent } from "./urgent";
 
 /** A real place from Google, as the app shows it. Details the source does not have are left out. */
 export type Place = Point & {
@@ -29,13 +30,27 @@ export type FoundPlaces = {
   radius: number;
 };
 
-/** What our search returns. */
-export type SearchResult = FoundPlaces & {
+/** How we understood the person. */
+export type Understood = {
   /** What the places are, such as "pharmacies". */
   showing: string;
+  /** The person's problem, such as "Your phone is broken". */
+  because?: string;
+  /** Other kinds of places that could help, in case we understood it wrong. */
+  others?: string[];
   /** A similar kind of place to try when there are none of these, such as "hospitals". */
   instead?: string;
+  urgent?: Urgent;
 };
+
+/** What our search returns. */
+export type SearchResult = FoundPlaces & Understood;
+
+/** One answer to our question, and the kind of place it leads to. */
+export type Option = { label: string; search: string };
+
+/** What our search returns when it can't tell what the person needs. */
+export type Question = { question: string; options: Option[] };
 
 const EARTH_RADIUS_M = 6_371_000;
 

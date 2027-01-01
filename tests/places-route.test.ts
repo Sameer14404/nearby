@@ -13,6 +13,7 @@ beforeEach(async () => {
   vi.spyOn(process, "cwd").mockReturnValue(folder);
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   vi.stubEnv("GOOGLE_PLACES_API_KEY", "test");
+  vi.stubEnv("GEMINI_API_KEY", "");
   vi.stubGlobal("fetch", google);
   vi.resetModules();
   ({ POST } = await import("@/app/api/places/route"));
@@ -43,6 +44,14 @@ test.each([
   const response = await search();
   expect(response.status).toBe(status);
   expect(await response.json()).toEqual({ error });
+});
+
+test("still says that someone needs help when the search fails", async () => {
+  const urgent = { text: "my father has chest pain", lng: 77.64, lat: 12.97 };
+  google.mockImplementation(async () => new Response("", { status: 500 }));
+  expect(await (await search(urgent)).json()).toEqual({ error: "unavailable", urgent: "danger" });
+  for (let i = 0; i < 9; i++) await search();
+  expect(await (await search({ ...urgent, text: "I want to die" })).json()).toEqual({ error: "too-fast", urgent: "crisis" });
 });
 
 test("says how long to wait after too many searches", async () => {

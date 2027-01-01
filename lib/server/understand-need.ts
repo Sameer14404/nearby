@@ -1,3 +1,6 @@
+import type { Understood } from "@/lib/place";
+import { plainText, urgentIn } from "@/lib/urgent";
+
 export type Query =
   /** The place's main type must match, which keeps hospitals out of "Pharmacy". */
   | { mainTypes: string[] }
@@ -5,13 +8,7 @@ export type Query =
   | { types: string[] }
   | { text: string };
 
-export type Need = {
-  query: Query;
-  /** What the results are, for the line above them, such as "pharmacies". */
-  showing: string;
-  /** A similar kind of place to suggest when there are none. It is searched in these words. */
-  instead?: string;
-};
+export type Need = Understood & { query: Query };
 
 type Rule = Need & { words: RegExp };
 
@@ -83,14 +80,28 @@ const problems: Rule[] = [
   },
 ];
 
-/** Works out what to search for. Anything the rules don't know goes to Google in the person's own words. */
+const needOf = ({ query, showing, instead }: Rule): Need => ({ query, showing, instead });
+
+/** Recognizes the clearest emergencies without waiting for anything. */
+export function urgentNeed(text: string): Need | null {
+  const urgent = urgentIn(text);
+  return urgent && { ...hospitals, urgent };
+}
+
+/** What we search for when someone may be in danger. */
+export const hospitals: Need = { query: { mainTypes: ["hospital"] }, showing: "hospitals" };
+
+/** Recognizes searches that only name one of our categories, such as "pharmacy near me". */
+export function simpleNeed(text: string): Need | null {
+  const words = (plainText(text).match(/[\p{L}\p{M}\p{N}']+/gu) ?? []).filter((word) => !FILLER.test(word));
+  const rule = words.length > 0 && categories.find((category) => words.every((word) => category.words.test(word)));
+  return rule ? needOf(rule) : null;
+}
+
+/** Works out what to search for without AI. Anything the rules don't know goes to Google in the person's own words. */
 export function understandNeed(text: string): Need {
-  const plain = text.toLowerCase().replaceAll("’", "'");
-  const words = (plain.match(/[\p{L}\p{M}\p{N}']+/gu) ?? []).filter((word) => !FILLER.test(word));
-  const category =
-    words.length > 0 && categories.find((rule) => words.every((word) => rule.words.test(word)));
-  const rule = category || problems.find((problem) => problem.words.test(plain));
-  return rule
-    ? { query: rule.query, showing: rule.showing, instead: rule.instead }
-    : { query: { text }, showing: `results for “${text}”` };
+  const simple = simpleNeed(text);
+  if (simple) return simple;
+  const rule = problems.find((problem) => problem.words.test(plainText(text)));
+  return rule ? needOf(rule) : { query: { text }, showing: `results for “${text}”` };
 }

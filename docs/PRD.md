@@ -68,7 +68,7 @@ Movement never blocks the user: any click or key press skips it. People who ask 
 
 ## 4. How search works
 
-1. **Understand the need.** Common words, the 8 categories and a few everyday problems use simple rules. Anything else goes to Google's text search in the person's own words. Gemini comes in Section 7, for needs that describe a problem instead of a place.
+1. **Understand the need.** Simple words, such as "pharmacy near me", use our own rules, which are instant and free. Every full sentence goes to Gemini, in any language. Gemini answers with a kind of place, the person's problem in a few words, and up to two alternatives. If the need is unclear, we ask one question with buttons.
 2. **Find places.** Ask Google Places for those types near the location.
 3. **Clean up.** Leave out closed businesses and sort by distance.
 4. **Show them,** with one line saying why, and other types to try under "Not right?".
@@ -93,6 +93,13 @@ Movement never blocks the user: any click or key press skips it. People who ask 
 ### Why Google instead of OpenStreetMap
 OpenStreetMap was the first choice because it is free and needs no key. On 1 January 2027 it listed only 4 phone repair shops within 2 km of Indiranagar, has no ratings, and often lacks phone numbers and opening hours. Google has these, but needs a billing account, and its results may only be shown on a Google map.
 
+### What Gemini does and does not do
+- It only names a kind of place. The places always come from Google Places, so none are invented.
+- It gets the typed sentence, never the person's location.
+- Its answer is checked before use. If it is missing, late (4 seconds) or unusable, our own rules take over.
+- At most 300 requests a day and 3,000 a month. The same sentence is asked once while the server runs.
+- It never gives medical advice. Clear emergencies, such as chest pain, are recognized without it, and show the emergency number above nearby hospitals. When someone may be thinking about suicide, India's free Tele-MANAS line (14416) comes first. The clearest wording is recognized in the browser, so these numbers show at once, even offline.
+
 ### Keeping the cost at zero
 Google gives 1,000 free searches a month at the level of detail we use.
 
@@ -111,7 +118,7 @@ Google gives 1,000 free searches a month at the level of detail we use.
 | Map | Google Maps, replacing MapLibre with OpenFreeMap | Google Places results may only be shown on a Google map |
 | Places | Google Places | Real data with ratings, phone numbers and opening hours |
 | Typed areas | Nominatim | Free. Limit: 1 request a second, no autocomplete |
-| Understanding needs | Gemini | Only for needs the rules don't cover |
+| Understanding needs | Gemini 3.5 Flash-Lite | Fast and cheap. Only for full sentences. Needs a project with billing, so that Google does not use what people type |
 
 - Search services are called from our server. Typed areas are cached; Google results are not, because its rules forbid it.
 - No database. Location is kept in the user's browser. It is sent only to run a search, and to name the area, rounded to about 100 metres.
@@ -183,9 +190,13 @@ Each section follows: **develop → automated checks → manual testing → code
 - [ ] Tested on a real phone
 
 ### Section 7: Need-based search
-- [ ] Gemini turns a need into place types and a short reason
-- [ ] "Not right?" alternatives
-- [ ] Without Gemini, search still works using the rules
+- [x] Simple words skip Gemini
+- [x] Gemini turns a sentence into a kind of place and a short reason
+- [x] "Not right?" alternatives
+- [x] One question with buttons when the need is unclear
+- [x] Emergency number above the results when someone may be in danger
+- [x] Without Gemini, search still works using the rules
+- [x] Tried with 20 new needs on the real Gemini
 
 **Done when:** at least 16 of 20 test needs we did not plan for lead to a sensible type of place.
 
@@ -215,5 +226,5 @@ The design leaves these open. We use the suggested answer unless it is changed.
 | A public link uses up the free searches | Caps per visitor, day and month, and a limit in Google Cloud |
 | The area lookup slows down or blocks a hosted server | Put it online in Section 6, before the extras. Cache its answers |
 | Poor data in some areas | Widen the search, offer alternatives, be honest about gaps |
-| Gemini picks the wrong type | It chooses only from our list, and the reason is always shown |
+| Gemini picks the wrong kind of place | The reason is always shown, with alternatives one click away |
 | The free services do not suit a large public product | Fine for a prototype. A bigger launch needs paid or self-hosted services |

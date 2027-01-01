@@ -4,6 +4,7 @@ import { LocateFixed, MapPin, MapPinOff, Minus, Navigation, Plus } from "lucide-
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { readLocation, type Area } from "@/lib/area";
 import { mapsSearchUrl, type SearchResult } from "@/lib/place";
+import { urgentIn } from "@/lib/urgent";
 import { CurrentLocationButton, locationProblems } from "./current-location-button";
 import { LocationForm } from "./location-form";
 import { LocationPanel } from "./location-panel";
@@ -12,7 +13,8 @@ import { NeedPanel } from "./need-panel";
 import { PlaceDetails } from "./place-details";
 import { Results } from "./results";
 import { useLocation } from "./use-location";
-import { useSearch } from "./use-search";
+import { UrgentCard } from "./urgent-card";
+import { useSearch, type Wanted } from "./use-search";
 
 /** How long the opening view waits for the map and the location before showing the full panel anyway. */
 const PATIENCE_MS = 3000;
@@ -30,11 +32,13 @@ export function HomeScreen() {
   const [changing, setChanging] = useState<"no" | "open" | "blocked">("no");
   const [need, setNeed] = useState("");
   /** What was searched for. Stays until the box is cleared, and runs again when the location changes. */
-  const [active, setActive] = useState<string | null>(null);
+  const [active, setActive] = useState<Wanted | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [details, setDetails] = useState<{ id: string; from: SearchResult } | null>(null);
-  const { loading, result, problem, retry } = useSearch(active, target);
+  const { loading, result, question, problem, retry } = useSearch(active, target);
   const blocked = status === "blocked";
+  /** With a problem, the result is from an earlier search, so it says nothing about this one. */
+  const urgent = active && (urgentIn(active.text) ?? (problem ?? result)?.urgent);
   /** The place whose details are open. They belong to one set of results, and close when new ones arrive. */
   const open = (details?.from === result && result?.places.find(({ id }) => id === details?.id)) || null;
   const openId = open?.id ?? null;
@@ -130,15 +134,18 @@ export function HomeScreen() {
     setNeed(next);
   }
 
-  function search(next: string) {
+  function search(next: string, picked = false) {
     const text = next.trim();
     setNeed(next);
     if (text.length < 2) return;
     if (openId) closeDetails();
     setSelected(null);
-    setActive(text);
-    // The same words again would change nothing, except after a problem.
-    if (problem && text === active) retry();
+    // The same words again would change nothing, except after a problem or when they were only typed before.
+    if (active?.text === text && (active.picked || !picked)) {
+      if (problem) retry();
+    } else {
+      setActive({ text, picked });
+    }
   }
 
   function clearSearch() {
@@ -246,6 +253,7 @@ export function HomeScreen() {
       >
         {blocked ? (
           <>
+            {urgent && <UrgentCard urgent={urgent} />}
             <div className="mb-4 flex gap-3">
               <MapPinOff className="mt-1 size-5 shrink-0" aria-hidden />
               <div>
@@ -282,20 +290,24 @@ export function HomeScreen() {
                 {open ? (
                   <PlaceDetails place={open} onBack={closeDetails} />
                 ) : (
-                  <Results
-                    areaName={location?.name ?? null}
-                    loading={loading}
-                    result={result}
-                    problem={problem}
-                    mapsUrl={mapsSearchUrl(active, location)}
-                    selected={selected}
-                    onSelect={select}
-                    onDetails={openDetails}
-                    onSearch={search}
-                    onClear={clearSearch}
-                    onRetry={retry}
-                    onChangeLocation={() => setChanging("open")}
-                  />
+                  <>
+                    {urgent && <UrgentCard urgent={urgent} />}
+                    <Results
+                      areaName={location?.isMe ? "you" : (location?.name ?? null)}
+                      loading={loading}
+                      result={result}
+                      question={question}
+                      problem={problem}
+                      mapsUrl={mapsSearchUrl(active.text, location)}
+                      selected={selected}
+                      onSelect={select}
+                      onDetails={openDetails}
+                      onPick={(kind) => search(kind, true)}
+                      onClear={clearSearch}
+                      onRetry={retry}
+                      onChangeLocation={() => setChanging("open")}
+                    />
+                  </>
                 )}
               </div>
             )}

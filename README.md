@@ -15,7 +15,9 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Put two Google keys in `.env.local`: one for searches, used only on the server, and one for the map. Without the map key, Google shows a dark test map.
+Put two Google Maps keys in `.env.local`: one for searches, used only on the server, and one for the map. Without the map key, Google shows a dark test map.
+
+A Gemini key is optional. With it, search understands full sentences in any language. Without it, search uses simple rules.
 
 Open the address shown in the terminal, usually http://localhost:3000.
 
@@ -26,6 +28,7 @@ Open the address shown in the terminal, usually http://localhost:3000.
 - Tailwind CSS
 - Google Maps
 - OpenStreetMap (Nominatim) for finding areas by name
+- Gemini for understanding full sentences
 - Google Places for search, with daily and monthly caps so it stays within the free amount
 
 ## Checks

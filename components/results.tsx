@@ -2,7 +2,7 @@
 
 import { ArrowRight, SearchX } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { distanceText, type Place, type SearchResult } from "@/lib/place";
+import { distanceText, type Place, type Question, type SearchResult } from "@/lib/place";
 import { PlaceFacts } from "./place-facts";
 import { SearchProblemCard } from "./search-problem";
 import type { SearchProblem } from "./use-search";
@@ -10,10 +10,12 @@ import type { SearchProblem } from "./use-search";
 type Props = ListProps & {
   loading: boolean;
   result: SearchResult | null;
+  question: Question | null;
   problem: SearchProblem | null;
   /** The same search on Google Maps. */
   mapsUrl: string;
-  onSearch: (need: string) => void;
+  /** Searches for a kind of place we suggested. */
+  onPick: (kind: string) => void;
   onClear: () => void;
   onRetry: () => void;
   onChangeLocation: () => void;
@@ -22,9 +24,10 @@ type Props = ListProps & {
 export function Results({
   loading,
   result,
+  question,
   problem,
   mapsUrl,
-  onSearch,
+  onPick,
   onClear,
   onRetry,
   onChangeLocation,
@@ -64,10 +67,33 @@ export function Results({
     );
   }
 
-  if (!result) return null;
-  if (result.places.length > 0) return <PlaceList {...list} result={result} />;
+  if (question) {
+    return (
+      <div>
+        <h2 role="status" className="text-lg font-bold wrap-anywhere">
+          {question.question}
+        </h2>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {question.options.map(({ label, search }) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => onPick(search)}
+              className="min-h-11 rounded-lg border border-line bg-canvas px-4 text-sm font-semibold hover:border-line-strong hover:bg-subtle"
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <p className="mt-3 text-sm text-muted">Or add a few more words to your search.</p>
+      </div>
+    );
+  }
 
+  if (!result) return null;
   const { showing, radius, instead } = result;
+  if (result.places.length > 0) return <PlaceList {...list} result={result} onPick={onPick} />;
+
   return (
     <>
       <div role="status">
@@ -82,7 +108,7 @@ export function Results({
       <div className="mt-4 flex flex-wrap gap-2">
         <button
           type="button"
-          onClick={() => (instead ? onSearch(instead) : onClear())}
+          onClick={() => (instead ? onPick(instead) : onClear())}
           className="min-h-11 rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark"
         >
           {instead ? `Try ${instead}` : "See categories"}
@@ -106,20 +132,44 @@ type ListProps = {
   onDetails: (id: string) => void;
 };
 
-function PlaceList({ result, areaName, selected, onSelect, onDetails, isEarlier = false }: ListProps & {
+function PlaceList({ result, areaName, selected, onSelect, onDetails, onPick, isEarlier = false }: ListProps & {
   result: SearchResult;
+  onPick?: (kind: string) => void;
   /** True when a newer search failed and these are still on screen. */
   isEarlier?: boolean;
 }) {
-  const { places, radius, showing } = result;
+  const { places, radius, showing, because, others } = result;
+  const near = areaName && ` near ${areaName}`;
   return (
     <>
       <div role={isEarlier ? undefined : "status"}>
-        <p className="text-sm text-muted">
-          {isEarlier ? "From your earlier search: " : "Showing "}
-          <span className="font-semibold text-ink">{showing}</span>
-          {areaName && ` near ${areaName}`}
-        </p>
+        {because && !isEarlier ? (
+          <p className="leading-snug wrap-anywhere">
+            {because}, so here are <span className="font-semibold">{showing}</span>
+            {near}.
+          </p>
+        ) : (
+          <p className="text-sm text-muted">
+            {isEarlier ? "From your earlier search: " : "Showing "}
+            <span className="font-semibold text-ink">{showing}</span>
+            {near}
+          </p>
+        )}
+        {others && onPick && (
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-muted">Not right?</span>
+            {others.map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                onClick={() => onPick(kind)}
+                className="min-h-11 rounded-lg border border-line px-3 font-medium hover:border-line-strong hover:bg-subtle lg:min-h-8"
+              >
+                {kind[0]!.toUpperCase() + kind.slice(1)}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="mt-2 mb-3 flex items-baseline justify-between gap-3">
           <h2 className="text-lg font-bold">
             {places.length} {places.length === 1 ? "place" : "places"} within {radius / 1000} km
