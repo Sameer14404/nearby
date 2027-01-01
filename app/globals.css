@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+/* Design tokens from the approved Stitch prompt. */
+@theme {
+  --color-canvas: #f7f8fa;
+  --color-card: #ffffff;
+  --color-ink: #14213d;
+  --color-muted: #55607a;
+  --color-line: #dde1e9;
+  --color-accent: #d92d20;
+  --color-accent-dark: #a61b12;
+  --color-you: #2563eb;
+  --radius-card: 12px;
+}
+
+@theme inline {
+  --font-sans: var(--font-figtree);
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
