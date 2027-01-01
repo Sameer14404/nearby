@@ -1,14 +1,17 @@
 @import "tailwindcss";
 
-/* Design tokens from the approved Stitch prompt. */
+/* Design tokens from the Stitch project. See docs/PRD.md. */
 @theme {
   --color-canvas: #f7f8fa;
   --color-card: #ffffff;
   --color-ink: #14213d;
   --color-muted: #55607a;
   --color-line: #dde1e9;
+  --color-line-strong: #bbc6e4;
+  --color-subtle: #edf0ff;
   --color-accent: #d92d20;
   --color-accent-dark: #a61b12;
+  --color-accent-tint: #fee4e2;
   --color-you: #2563eb;
   --radius-card: 12px;
 }
@@ -20,4 +23,52 @@
 body {
   background: var(--color-canvas);
   color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-you);
+  outline-offset: 2px;
+}
+
+/* The map's credit line, styled as the small box in the design. */
+main .maplibregl-map {
+  font: inherit;
+}
+
+main .maplibregl-ctrl-bottom-right {
+  right: 12px;
+  bottom: calc(var(--sheet, 0px) + 12px);
+  left: auto;
+}
+
+main .maplibregl-ctrl-bottom-right .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  margin: 0;
+  padding: 2px 8px;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  background: var(--color-card);
+  color: var(--color-muted);
+  font-size: 11px;
+}
+
+@media (width < 64rem) {
+  main .maplibregl-ctrl-bottom-right {
+    right: 68px;
+    left: 12px;
+    display: flex;
+  }
+
+  main .maplibregl-ctrl-bottom-right .maplibregl-ctrl.maplibregl-ctrl-attrib {
+    font-size: 10px;
+    white-space: nowrap;
+  }
+}
+
+.you-are-here {
+  width: 18px;
+  height: 18px;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  background: var(--color-you);
+  box-shadow: 0 0 0 12px rgb(37 99 235 / 0.2);
 }

@@ -2,7 +2,7 @@
 
 Describe what you need and find real places near you, on a live map.
 
-**Status:** project setup only. The features are being built step by step.
+**Status:** in progress. The plan and what is finished are in [docs/PRD.md](docs/PRD.md).
 
 ## Run it
 
@@ -21,11 +21,13 @@ Open the address shown in the terminal, usually http://localhost:3000.
 - Next.js (App Router) for both the pages and the API
 - TypeScript
 - Tailwind CSS
+- MapLibre, with free map data from OpenFreeMap and OpenStreetMap
 
 ## Checks
 
 ```bash
 npm run lint
 npm run typecheck
+npm test
 npm run build
 ```

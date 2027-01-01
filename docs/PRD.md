@@ -128,10 +128,10 @@ Each section follows: **develop → automated checks → manual testing → code
 - [x] Next.js project runs, passes its checks and is on GitHub
 
 ### Section 1: Map home screen
-- [ ] Full-screen real map in the design's colors, with zoom and my-location buttons
-- [ ] Home panel: heading, search box, 8 categories, 3 example needs
-- [ ] Opening and typing movement
-- [ ] Laptop and phone layouts
+- [x] Full-screen real map in the design's colors, with zoom and my-location buttons
+- [x] Home panel: heading, search box, 8 categories, 3 example needs
+- [x] Opening and typing movement
+- [x] Laptop and phone layouts
 
 **Done when:** the app opens with the flight, the map can be dragged and zoomed smoothly, and it matches the design on both sizes. Search buttons do nothing yet.
 
